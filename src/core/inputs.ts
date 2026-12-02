@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { docxToText } from "./docx.js";
 import { normalizeProject, normalizeRepo, sha256, slugify } from "./text.js";
 
 export interface NotesFile {
@@ -22,22 +23,31 @@ export interface RunInputs {
 
 export const MAX_NOTES_BYTES = 2 * 1024 * 1024;
 const TEXT_EXT = new Set([".md", ".markdown", ".txt", ".vtt", ".sbv", ""]);
+/** Word files can carry images, so the file itself may be larger; only the extracted text counts. */
+export const MAX_DOCX_BYTES = 30 * 1024 * 1024;
+
+/** Text of an exported notes file: .md/.txt as is, .docx (Google Docs → Download → Microsoft Word) extracted. */
+export function notesFromBuffer(name: string, buf: Buffer): NotesFile {
+  const ext = path.extname(name).toLowerCase();
+  if (ext === ".docx") return { name, content: docxToText(buf) };
+  if (!TEXT_EXT.has(ext)) {
+    throw new Error(
+      `${name}: unsupported format "${ext}". Export the Google Doc via File → Download as Microsoft Word (.docx), Markdown (.md) or Plain text (.txt).`,
+    );
+  }
+  return { name, content: buf.toString("utf8").replace(/^\uFEFF/, "") };
+}
 
 /** Read notes/transcript files given as paths (CLI). The web form sends contents directly. */
 export async function readNotesFiles(paths: string[]): Promise<NotesFile[]> {
   const files: NotesFile[] = [];
   for (const p of paths) {
-    const ext = path.extname(p).toLowerCase();
-    if (!TEXT_EXT.has(ext)) {
-      throw new Error(
-        `${p}: unsupported format "${ext}". Export the Google Doc via File → Download as Markdown (.md) or Plain text (.txt).`,
-      );
-    }
+    const docx = path.extname(p).toLowerCase() === ".docx";
+    if (!docx) notesFromBuffer(p, Buffer.alloc(0)); // early, clear error for unsupported formats
     const s = await stat(p).catch(() => null);
     if (!s?.isFile()) throw new Error(`Notes file not found: ${p}`);
-    if (s.size > MAX_NOTES_BYTES) throw new Error(`${p} is larger than 2 MB.`);
-    const content = (await readFile(p, "utf8")).replace(/^﻿/, "");
-    files.push({ name: path.basename(p), content });
+    if (s.size > (docx ? MAX_DOCX_BYTES : MAX_NOTES_BYTES)) throw new Error(`${p} is too large.`);
+    files.push(notesFromBuffer(path.basename(p), await readFile(p)));
   }
   return files;
 }

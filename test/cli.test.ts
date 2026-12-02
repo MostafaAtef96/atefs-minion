@@ -50,7 +50,7 @@ describe("minion CLI (built) with a fake Gemini CLI over stdio", () => {
     await expect(minion("review", "team-sync-2026-11-20")).rejects.toMatchObject({ stderr: expect.stringContaining("minion web") });
     expect((await minion("ledger", "list")).stdout).toContain("The ledger is empty.");
 
-    await expect(minion("run", "--notes", "missing.docx", "--meeting", "x", "--src", repo)).rejects.toMatchObject({ stderr: expect.stringContaining("Download as Markdown") });
+    await expect(minion("run", "--notes", "missing.pdf", "--meeting", "x", "--src", repo)).rejects.toMatchObject({ stderr: expect.stringContaining("Microsoft Word (.docx)") });
     expect(await readdir(path.join(dir, "state"))).toEqual(["pending"]);
   }, 60_000);
 
