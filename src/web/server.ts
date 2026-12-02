@@ -7,7 +7,7 @@ import type { AgentFactory } from "../control/session.js";
 import type { MinionConfig } from "../core/config.js";
 import { DOD_CRITERIA } from "../core/dod.js";
 import { FIELD_LABELS, finalize, linkIssue, mergeCandidates, readMinutes, type ListField } from "../core/finalize.js";
-import { InputError } from "../core/inputs.js";
+import { InputError, notesFromBuffer } from "../core/inputs.js";
 import { generate } from "../core/pipeline.js";
 import { renderDraftFile } from "../core/render.js";
 import { ReviewDecision, TicketContent } from "../core/schemas.js";
@@ -15,10 +15,11 @@ import { Store } from "../core/store.js";
 import { shortId } from "../core/text.js";
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../web");
-const MAX_BODY = 6 * 1024 * 1024;
+const MAX_BODY = 45 * 1024 * 1024; // Word files are sent base64-encoded
 
 const RunRequest = z.object({
-  notes: z.array(z.object({ name: z.string(), content: z.string() })).min(1),
+  /** Text files send `content`; Word files (.docx) send `base64` and are converted here. */
+  notes: z.array(z.object({ name: z.string(), content: z.string().optional(), base64: z.string().optional() })).min(1),
   src: z.string().optional(),
   meeting: z.string().min(1),
   repo: z.string().min(1),
@@ -99,7 +100,7 @@ export async function startWebServer(opts: WebServerOptions): Promise<{ url: str
       const html = await readFile(path.join(WEB_DIR, "index.html"));
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
-        "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'",
+        "content-security-policy": "default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'",
         "x-frame-options": "DENY",
       });
       res.end(html);
@@ -124,11 +125,17 @@ export async function startWebServer(opts: WebServerOptions): Promise<{ url: str
 
     if (req.method === "POST" && url.pathname === "/api/runs") {
       const body = parse(RunRequest, await readJson(req));
+      let notes: { name: string; content: string }[];
+      try {
+        notes = body.notes.map((n) => (n.base64 !== undefined ? notesFromBuffer(n.name, Buffer.from(n.base64, "base64")) : { name: n.name, content: n.content ?? "" }));
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
       const job: Job = { id: shortId(), status: "running", progress: [] };
       jobs.set(job.id, job);
       const note = (m: string) => job.progress.push(m);
       generate(
-        { notes: body.notes, srcPath: body.src?.trim() || null, meetingTitle: body.meeting, repo: body.repo, project: body.project?.trim() || null, midSprint: body.midSprint, force: body.force },
+        { notes, srcPath: body.src?.trim() || null, meetingTitle: body.meeting, repo: body.repo, project: body.project?.trim() || null, midSprint: body.midSprint, force: body.force },
         { agents: opts.agents((a) => note(`  ↳ ${a}`)), store, config, onProgress: note },
       ).then(
         (run) => Object.assign(job, { status: "done", meetingId: run.meetingId }),

@@ -18,16 +18,19 @@ sure you're logged in to Gemini CLI (run `gemini` once).
 
 In the browser:
 
-1. **Choose the notes:** export the "Notes by Gemini" document (*File → Download → Markdown*) and pick the file.
+1. **Choose the notes:** export the "Notes by Gemini" document (*File → Download → Microsoft Word*, *Markdown*
+   or *Plain text*) and pick the file.
    You can pick **several files**; the form then asks whether they're separate meetings of the same project
-   (reviewed one after another, with the minutes of all meetings at the end) or one meeting (notes + transcript).
+   (reviewed one after another, with the minutes of all meetings at the end; meetings you already saved stay
+   available under **Saved meetings**, so you can go back to them) or one meeting (notes + transcript).
 2. **GitHub ticket repository:** `owner/name`, or simply paste the repository's link. Links on a company GitHub
    server work too, and all links then point to that server. It's remembered for next time.
 3. **GitHub project (optional):** paste your project board's link (for example `https://…/orgs/OWNER/projects/9`).
    New issues created with *Open as GitHub issue* are then added to that board. GitHub doesn't add repository
    issues to a board by itself, and Status or Iteration are still set on the board as usual.
 4. **Code links:** fill in your local code folder, or tick **Not about code**.
-5. **Generate drafts,** review each ticket, then **Save decisions.** You get a Minutes of Meeting email (with *Copy email*) and
+5. **Generate drafts,** review each ticket, then **Save decisions.** Every section and card has a **–** button to
+   minimize it. You get a Minutes of Meeting email (with *Copy email*) and
    an *Open as GitHub issue* button per ticket.
 
 **Prefer the command line?** Open a Command Prompt in the minion folder (in PowerShell, type `.\minion`):
